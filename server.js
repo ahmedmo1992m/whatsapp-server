@@ -6,7 +6,7 @@ const QRCode = require('qrcode');
 const { makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
 const path = require('path');
 const fs = require('fs');
-
+const welcomedCustomers = new Map();
 // 1. تهيئة الفايربيس من Environment Variables
 const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
 initializeApp({
@@ -160,15 +160,13 @@ async function startManagerSession(managerId) {
 
       const fromPhone = msg.key.remoteJid;
       const cleanPhone = fromPhone.split('@')[0].split(':')[0];
-
-      const customerKey = `${managerId}_${cleanPhone}`;
-      const now = Date.now();
-      const tenMinutesInMs = 5 * 60 * 1000;
-
-      if (lastRepliedTime.has(customerKey)) {
-        const lastTime = lastRepliedTime.get(customerKey);
-        if (now - lastTime < tenMinutesInMs) {
-          console.log(`ℹ️ العميل [${cleanPhone}] أرسل رسالة خلال مهلة الـ 5 دقائق - تم تخطي الرد الآلي.`);
+      const customerKey = `${managerId}_${cleanPhone}`;     
+     if (welcomedCustomers.has(customerKey)) {
+        const lastTime = welcomedCustomers.get(customerKey);
+        const twelveHoursInMs = 1 * 60 * 60 * 1000; 
+        
+        if (Date.now() - lastTime < twelveHoursInMs) {
+          console.log(`ℹ️ العميل [${cleanPhone}] تم الرد عليه خلال آخر 1 ساعة - تم تخطي الرد الآلي.`);
           continue;
         }
       }
@@ -220,8 +218,7 @@ ${packageUrl}`;
       } else {
         await sock.sendMessage(fromPhone, { text: messageText });
       }
-
-      lastRepliedTime.set(customerKey, now);
+      welcomedCustomers.set(customerKey, Date.now());
     }
   });
 }
